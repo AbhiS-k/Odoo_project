@@ -5,7 +5,15 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  
+}
+
+
+enum Role {
+  FLEET_MANAGER
+  DRIVER
+  SAFETY_OFFICER
+  FINANCIAL_ANALYST
 }
 
 model User {
@@ -15,4 +23,152 @@ model User {
   name      String
   role      Role
   createdAt DateTime @default(now())
+}
+
+enum DriverStatus {
+  AVAILABLE
+  ON_TRIP
+  OFF_DUTY
+  SUSPENDED
+}
+
+enum TripStatus {
+  DRAFT
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum MaintenanceStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum ExpenseType {
+  TOLL
+  MAINTENANCE
+  INSURANCE
+  PARKING
+  OTHER
+}
+
+model Driver {
+  id               String        @id @default(uuid())
+  name             String
+  licenseNumber    String        @unique
+  licenseCategory  String
+  licenseExpiry    DateTime
+  contactNumber    String
+  safetyScore      Int
+  status           DriverStatus  @default(AVAILABLE)
+
+  trips            Trip[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+enum VehicleStatus {
+  AVAILABLE
+  ON_TRIP
+  IN_SHOP
+  RETIRED
+}
+
+model Vehicle {
+  id                  String          @id @default(uuid())
+  registrationNumber  String          @unique
+  modelName           String
+  vehicleType         String
+  maxLoadCapacity     Float
+  odometer            Float
+  acquisitionCost     Float
+  status              VehicleStatus   @default(AVAILABLE)
+
+  trips               Trip[]
+  maintenanceLogs     MaintenanceLog[]
+  fuelLogs            FuelLog[]
+  expenses            Expense[]
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+
+model Trip {
+  id                String      @id @default(uuid())
+
+  source            String
+  destination       String
+
+  cargoWeight       Float
+  plannedDistance   Float
+  actualDistance    Float?
+
+  status            TripStatus  @default(DRAFT)
+
+  vehicleId         String
+  vehicle           Vehicle     @relation(fields: [vehicleId], references: [id])
+
+  driverId          String
+  driver            Driver      @relation(fields: [driverId], references: [id])
+
+  fuelLogs          FuelLog[]
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model MaintenanceLog {
+  id                String              @id @default(uuid())
+
+  vehicleId         String
+  vehicle           Vehicle             @relation(fields: [vehicleId], references: [id])
+
+  maintenanceType   String
+  description       String?
+
+  cost              Float
+
+  startDate         DateTime
+  endDate           DateTime?
+
+  status            MaintenanceStatus   @default(ACTIVE)
+
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model FuelLog {
+  id            String    @id @default(uuid())
+
+  vehicleId     String
+  vehicle       Vehicle   @relation(fields: [vehicleId], references: [id])
+
+  tripId        String?
+  trip          Trip?     @relation(fields: [tripId], references: [id])
+
+  liters        Float
+  cost          Float
+
+  fuelDate      DateTime
+
+  createdAt     DateTime @default(now())
+}
+
+model Expense {
+  id            String       @id @default(uuid())
+
+  vehicleId     String
+  vehicle       Vehicle      @relation(fields: [vehicleId], references: [id])
+
+  expenseType   ExpenseType
+
+  amount        Float
+
+  expenseDate   DateTime
+
+  remarks       String?
+
+  createdAt     DateTime @default(now())
 }
